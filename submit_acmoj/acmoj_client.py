@@ -122,6 +122,12 @@ def main():
     abort_parser = subparsers.add_parser("abort", help="Abort submission evaluation")
     abort_parser.add_argument("--submission-id", type=int, required=True, help="Submission ID")
 
+    # Sub-command for submitting raw code (e.g., header content)
+    submit_file_parser = subparsers.add_parser("submit-file", help="Submit raw code from a local file")
+    submit_file_parser.add_argument("--problem-id", type=int, required=True, help="Problem ID")
+    submit_file_parser.add_argument("--language", type=str, default="cpp", help="Language (default: cpp)")
+    submit_file_parser.add_argument("--file", type=str, required=True, help="Path to file to submit as code")
+
     args = parser.parse_args()
 
     if not args.token:
@@ -136,6 +142,16 @@ def main():
         result = client.get_submission_detail(args.submission_id)
     elif args.command == "abort":
         result = client.abort_submission(args.submission_id)
+    elif args.command == "submit-file":
+        if not os.path.exists(args.file):
+            print(f"Error: file not found: {args.file}")
+            return
+        with open(args.file, 'r', encoding='utf-8') as f:
+            code_content = f.read()
+        data = {"language": args.language, "code": code_content}
+        result = client._make_request("POST", f"/problem/{args.problem_id}/submit", data=data)
+        if result and 'id' in result:
+            client._save_submission_id(result['id'])
 
     if result:
         print(json.dumps(result))
